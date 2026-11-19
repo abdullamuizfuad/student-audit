@@ -3,13 +3,23 @@ rules_version = '2';
 // Students sign in with their student ID and a 6-digit PIN (Firebase email/password: s0xxxxx@student.mnu.edu.mv + PIN).
 // A student can only read and write their own work, and only if their ID is on the class list (roster).
 // The lecturer is anyone with a document in /admins/{uid} (add it by hand in the console).
+// PIN reset: pins/{sid}.n counts resets. After a reset only the login s0xxxxx+pN@student.mnu.edu.mv works (N = n),
+// so the old PIN stops working and the student makes a new one. Their work stays under the student ID.
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    function resets(sid) {
+      let p = /databases/$(db)/documents/pins/$(sid);
+      return exists(p) ? get(p).data.get('n', 0) : 0;
+    }
+    function loginFor(sid) {
+      let n = resets(sid);
+      return n == 0 ? sid.lower() + '@student.mnu.edu.mv' : sid.lower() + '+p' + string(n) + '@student.mnu.edu.mv';
+    }
     function isStudent(sid) {
       return signedIn()
-        && request.auth.token.email == sid.lower() + '@student.mnu.edu.mv'
+        && request.auth.token.email == loginFor(sid)
         && exists(/databases/$(db)/documents/roster/$(sid));
     }
 
@@ -35,6 +45,15 @@ service cloud.firestore {
       allow read: if isStudent(sid) || isAdmin();
       allow create, update: if isStudent(sid);
       allow delete: if isAdmin();
+    }
+
+    // PIN resets. Anyone may read one ID's count (the sign-in page needs it before sign-in); only the lecturer resets.
+    // The student may only mark that they made their new PIN (made = n).
+    match /pins/{sid} {
+      allow get: if true;
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isStudent(sid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['made']) && request.resource.data.made == resource.data.n);
     }
 
     match /admins/{uid} {

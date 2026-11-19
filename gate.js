@@ -4,7 +4,7 @@
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var n = $("gName"), id = $("gId"), pin = $("gPin"), pin2 = $("gPin2"), go = $("gGo"), err = $("gErr");
-  var KEY = "ia-student", NEW = false;
+  var KEY = "ia-student", NEW = false, ASKED = "", RESET = "";
   function digits(el, max) { var d = el.value.replace(/\D/g, "").slice(0, max); if (el.value !== d) el.value = d; return d; }
   function setMode(isNew) {
     NEW = isNew;
@@ -14,6 +14,7 @@
     $("gPinL").textContent = isNew ? "Make a PIN" : "PIN";
     $("gPinHint").textContent = isNew ? "Choose 6 numbers you will remember. Do not use 123456 or your birthday." : "The 6-number PIN you made the first time.";
     pin.setAttribute("autocomplete", isNew ? "new-password" : "current-password");
+    if (isNew && RESET && RESET === id.value) $("gPinHint").textContent = "Your lecturer reset your PIN. Choose 6 new numbers. Your work is kept.";
     err.textContent = ""; check();
   }
   function check() {
@@ -27,6 +28,12 @@
     return all;
   }
   [n, id, pin, pin2].forEach(function (el) { el.addEventListener("input", check); });
+  /* Lecturer reset this PIN: open "create a PIN" for them, with a short note. */
+  id.addEventListener("input", function () {
+    var d = id.value; if (!/^0\d{5}$/.test(d) || d === ASKED || NEW || !window.SAC || !SAC.ok) return;
+    ASKED = d;
+    SAC.pins("S" + d).then(function (p) { if (SAC.resetWaiting(p) && id.value === d && !NEW) { RESET = d; setMode(true); } });
+  });
   $("gModeIn").addEventListener("click", function () { setMode(false); });
   $("gModeNew").addEventListener("click", function () { setMode(true); });
   $("gShow").addEventListener("change", function () { pin.type = pin2.type = this.checked ? "text" : "password"; });

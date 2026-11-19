@@ -26,19 +26,21 @@
   var WANT = (function () { var m = /code=([A-Za-z0-9]+)/.exec(location.hash || ""); return m ? m[1].toUpperCase() : ""; })();
   function load() {
     $("adTbl").innerHTML = "<tr><td>Loading...</td></tr>";
-    Promise.all([db.collection("roster").get(), db.collection("progress").get(), db.collection("submissions").get()]).then(function (r) {
-      var rows = {}, codes = {};
+    Promise.all([db.collection("roster").get(), db.collection("progress").get(), db.collection("submissions").get(), db.collection("pins").get().catch(function () { return null; })]).then(function (r) {
+      var rows = {}, codes = {}, pins = {};
+      if (r[3]) r[3].forEach(function (d) { pins[d.id] = d.data(); });
       r[0].forEach(function (d) { rows[d.id] = { id: d.id, term: d.data().term || "" }; });
       r[1].forEach(function (d) { var x = rows[d.id] || (rows[d.id] = { id: d.id, off: true }); var v = d.data(); x.name = v.name; x.step = v.step; x.business = v.business; x.updated = v.updated; });
       r[2].forEach(function (d) { var x = rows[d.id] || (rows[d.id] = { id: d.id, off: true }); var v = d.data(); x.sub = v; if (v.code) codes[v.code] = (codes[v.code] || 0) + 1; });
       var list = Object.keys(rows).sort().map(function (k) { return rows[k]; });
       var started = list.filter(function (x) { return x.updated; }).length, done = list.filter(function (x) { return x.sub; }).length, dups = Object.keys(codes).filter(function (c) { return codes[c] > 1; }).length;
       $("adStats").innerHTML = "<span>" + list.filter(function (x) { return !x.off; }).length + " on the class list</span><span>" + started + " started</span><span>" + done + " downloaded a final PDF</span>" + (dups ? '<span class="ad-dup">' + dups + " repeated code" + (dups > 1 ? "s" : "") + "</span>" : "");
-      $("adTbl").innerHTML = "<tr><th>Student ID</th><th>Name</th><th>Step</th><th>Business</th><th>Last saved</th><th>Final PDF code</th><th>Score</th><th>Budget (MVR)</th><th>Skipped</th><th></th></tr>" +
+      $("adTbl").innerHTML = "<tr><th>Student ID</th><th>Name</th><th>Step</th><th>Business</th><th>Last saved</th><th>Final PDF code</th><th>Score</th><th>Budget (MVR)</th><th>Skipped</th><th>PIN</th><th></th></tr>" +
         list.map(function (x) {
-          var s = x.sub || {}, dup = s.code && codes[s.code] > 1, hit = WANT && s.code === WANT;
+          var s = x.sub || {}, pn = pins[x.id] || {}, waiting = SAC.resetWaiting({ n: pn.n || 0, made: pn.made || 0 }), dup = s.code && codes[s.code] > 1, hit = WANT && s.code === WANT;
           return "<tr" + (hit ? ' class="ad-hit" id="adHit"' : "") + "><td>" + esc(x.id.toUpperCase()) + (x.off ? " <small>(not on list)</small>" : "") + "</td><td>" + esc(x.name || "") + "</td><td>" + (x.step != null ? (x.step + 1) + ". " + esc(STEPS[x.step] || "") : "Not started") + "</td><td>" + esc(x.business || "") + "</td><td>" + esc(when(x.updated)) + "</td>" +
             '<td class="' + (dup ? "ad-dup" : "") + '">' + esc(s.code || "") + (dup ? " (same as another student)" : "") + "</td><td>" + (s.overall != null ? s.overall + "/100" : "") + "</td><td>" + (s.budget != null ? Math.round(s.budget).toLocaleString("en-US") : "") + "</td><td>" + (s.skipped != null ? s.skipped : "") + "</td>" +
+            "<td>" + (x.off ? "" : (waiting ? '<small class="ad-wait">Reset, waiting for a new PIN</small> ' : "") + '<button type="button" class="ad-x" data-pin="' + esc(x.id) + '">Reset PIN</button>') + "</td>" +
             "<td>" + (x.off ? "" : '<button type="button" class="ad-x" data-rm="' + esc(x.id) + '">Remove</button>') + "</td></tr>";
         }).join("");
       if (WANT) {
@@ -54,6 +56,14 @@
   }
   $("adReload").addEventListener("click", load);
   $("adTbl").addEventListener("click", function (ev) {
+    var r = ev.target.closest("[data-pin]");
+    if (r) {
+      var sid = r.dataset.pin;
+      if (!confirm("Reset the PIN for " + sid.toUpperCase() + "?\n\nTheir old PIN stops working. Tell them to open the audit and type their student ID: the page asks them to make a new PIN. Their work is kept.")) return;
+      r.disabled = true;
+      SAC.resetPin(sid).then(function () { load(); alert("PIN reset for " + sid.toUpperCase() + ". Tell the student to open the audit and make a new PIN."); }, function (e) { r.disabled = false; alert("Could not reset: " + (e.code || e.message) + (e.code === "permission-denied" ? ". Publish the new firestore.rules in the Firebase console first." : "")); });
+      return;
+    }
     var b = ev.target.closest("[data-rm]"); if (!b) return;
     var id = b.dataset.rm; if (!confirm("Remove " + id.toUpperCase() + " from the class list? They will not be able to sign in. Their saved work is kept.")) return;
     db.collection("roster").doc(id).delete().then(load, function (e) { alert("Could not remove: " + (e.code || e.message)); });

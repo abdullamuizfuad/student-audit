@@ -26,6 +26,7 @@
   .ad-msg.bad{color:var(--err)}
   .ad-stats{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 10px;font-weight:700}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .ad-wait{display:block;color:var(--err);font-weight:700;margin:0 0 4px}
   .ad-x{font:inherit;font-size:.8rem;padding:.2em .6em;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);cursor:pointer}
 </style>
 </head>
@@ -49,7 +50,7 @@
       <p class="ad-check" id="adCheck" role="status" hidden></p>
       <div class="ad-stats" id="adStats"></div>
       <div class="ad-tbl-wrap" tabindex="0" role="region" aria-label="Students"><table class="sa-tbl ad-tbl" id="adTbl"></table></div>
-      <p class="sa-ms">Same code for two students = the same work was handed in. Forgotten PIN: open <a href="https://console.firebase.google.com/project/mkt303-audit/authentication/users" target="_blank" rel="noopener">Firebase, Authentication, Users</a>, delete that student's login (s0xxxxx@student.mnu.edu.mv), and tell them to use "First time: create a PIN". Their work is kept.</p>
+      <p class="sa-ms">Same code for two students = the same work was handed in. Forgotten PIN: press Reset PIN on that student's row. Their old PIN stops working. When they type their student ID on the sign-in page, it asks them to make a new PIN. No email is needed and their work is kept.</p>
       <div class="ad-row"><button type="button" class="btn btn-ghost" id="adReload">Refresh</button></div>
     </section>
 
@@ -67,7 +68,7 @@
 <script src="vendor/firebase-app-compat.js?v=1"></script>
 <script src="vendor/firebase-auth-compat.js?v=1"></script>
 <script src="vendor/firebase-firestore-compat.js?v=1"></script>
-<script src="cloud.js?v=1"></script>
-<script src="admin.js?v=2"></script>
+<script src="cloud.js?v=2"></script>
+<script src="admin.js?v=3"></script>
 </body>
 </html>

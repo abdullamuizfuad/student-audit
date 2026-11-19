@@ -6,7 +6,7 @@ Runs in the browser. Students sign in with their student ID and a 6-digit PIN th
 
 ## Lecturer
 - `admin.html`: sign in with the lecturer email and password. Add the class list (upload the MNU class list file or paste IDs), see each student's step, business, last save and submission code. Repeated codes are flagged.
-- Forgotten PIN: Firebase console > Authentication > Users, delete that student's login (`s0xxxxx@student.mnu.edu.mv`). The student makes a new PIN with "First time: create a PIN". Their work is kept.
+- Forgotten PIN: in `admin.html`, press **Reset PIN** on the student's row. The old PIN stops working. When the student types their ID on the sign-in page, it asks them to make a new PIN. No email is needed and their work is kept. How it works: `pins/{id}.n` counts resets, and after a reset the student's login becomes `s0xxxxx+pN@student.mnu.edu.mv` (old logins stay in Firebase Authentication but can no longer open any work; you can delete them there if you like).
 - Lecturer access: a document in the `admins` collection named with the lecturer's User UID. Test ID: `S000001` (in `roster` as `s000001`).
 - Class list IDs are stored in Firebase only, in small letters (`s083xxx`). Never commit class list files: the repo is public.
 
